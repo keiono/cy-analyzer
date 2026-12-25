@@ -1,0 +1,52 @@
+{
+  "name": "cy-analyzer",
+  "version": "0.1.0",
+  "description": "Browser-only network analysis for Cytoscape Web: PageRank on Web Worker, WebAssembly and WebGPU",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "cyweb": {
+    "id": "cyAnalyzer",
+    "displayName": "CyAnalyzer",
+    "port": 6010
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:zip": "cross-env CYWEB_APP_ZIP=1 vite build",
+    "verify": "cyweb-app verify",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run",
+    "build:wasm": "node scripts/build-wasm.mjs"
+  },
+  "peerDependencies": {
+    "@emotion/react": "^11.10.4",
+    "@emotion/styled": "^11.10.4",
+    "@mui/material": "^5.18.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@cytoscape-web/api-types": "1.0.0-beta.5",
+    "@cytoscape-web/app-runtime": "^0.4.3",
+    "@emotion/react": "^11.10.4",
+    "@emotion/styled": "^11.10.4",
+    "@module-federation/vite": "1.16.8",
+    "@mui/material": "^5.18.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "@webgpu/types": "^0.1.74",
+    "adm-zip": "^0.5.10",
+    "cross-env": "^10.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.6.2",
+    "vite": "~8.3.8",
+    "vitest": "^4.1.8"
+  },
+  "license": "MIT"
+}
