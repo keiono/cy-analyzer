@@ -142,7 +142,8 @@ WebGPU runs a variant, because the original moves one node at a time:
   The limit is a guess and not tuned on a real GPU.
 - Its modularity is mostly within 0.003 of the others, but it can get stuck in a
   worse partition. On the benchmark's graph with 131,072 nodes it reached 0.633
-  to 0.653 in three runs, and the others 0.657 to 0.662 in eight.
+  to 0.653 in three runs, and the others 0.657 to 0.662 in eight. With 524,288
+  nodes, one iteration reached 0.655 against 0.672.
 
 ## Benchmark
 
