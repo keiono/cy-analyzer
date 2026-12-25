@@ -19,7 +19,8 @@
     "verify": "cyweb-app verify",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
-    "build:wasm": "node scripts/build-wasm.mjs"
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "build:bench": "node scripts/build-bench.mjs"
   },
   "peerDependencies": {
     "@emotion/react": "^11.10.4",

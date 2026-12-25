@@ -11,11 +11,31 @@ import {
 } from './shaders'
 
 /**
- * Iterations submitted between two reads of the error. Reading back stalls
- * until the GPU is idle, so checking every iteration would cost more than the
- * few extra iterations this can run past convergence.
+ * Iterations submitted before the first read of the error. A read stalls until
+ * the GPU is idle, which costs far more than an iteration on a small graph.
  */
-const ITERATIONS_PER_BATCH = 8
+const FIRST_BATCH = 8
+const MAX_BATCH = 32
+
+/**
+ * Iterations still needed to reach the tolerance. The error of a power
+ * iteration shrinks by a nearly constant factor each time, so the factor seen
+ * over the last batch predicts the rest. A wrong guess only costs another read
+ * or a few extra iterations.
+ */
+export const estimateRemaining = (
+  errors: ArrayLike<number>,
+  tolerance: number,
+): number => {
+  const last = errors[errors.length - 1]
+  // Over half the batch: the first few iterations shrink faster than the rest.
+  const span = errors.length >> 1
+  if (span === 0) return 1
+  const factor = (last / errors[errors.length - 1 - span]) ** (1 / span)
+  // Not shrinking, which rounding causes near the limit of single precision.
+  if (!(factor < 1)) return FIRST_BATCH
+  return Math.max(1, Math.ceil(Math.log(tolerance / last) / Math.log(factor)))
+}
 
 interface Gpu {
   device: GPUDevice
@@ -177,7 +197,7 @@ export const pageRankWebGpu = async (
       upload(new Float32Array(n).fill(1 / n), STORAGE | COPY_SRC),
       createBuffer(n * 4, STORAGE | COPY_SRC),
     ]
-    const errors = createBuffer(ITERATIONS_PER_BATCH * 4, MAP_READ | COPY_DST)
+    const errors = createBuffer(MAX_BATCH * 4, MAP_READ | COPY_DST)
     const output = createBuffer(n * 4, MAP_READ | COPY_DST)
 
     // The rank vector alternates between two buffers, so there are two
@@ -211,9 +231,11 @@ export const pageRankWebGpu = async (
 
     let iterations = 0
     let error = Infinity
+    let planned = FIRST_BATCH
     while (iterations < params.maxIterations && error >= params.tolerance) {
       const batch = Math.min(
-        ITERATIONS_PER_BATCH,
+        planned,
+        MAX_BATCH,
         params.maxIterations - iterations,
       )
       const encoder = device.createCommandEncoder()
@@ -232,6 +254,7 @@ export const pageRankWebGpu = async (
       await errors.mapAsync(GPUMapMode.READ, 0, batch * 4)
       const batchErrors = new Float32Array(errors.getMappedRange(0, batch * 4))
       error = batchErrors[batch - 1]
+      planned = estimateRemaining(batchErrors, params.tolerance)
       errors.unmap()
       iterations += batch
     }
