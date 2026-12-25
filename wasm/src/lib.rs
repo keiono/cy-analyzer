@@ -13,11 +13,14 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     core::arch::wasm32::unreachable()
 }
 
-/// PageRank by power iteration. Same recurrence as `src/analysis/js/pagerank.ts`.
+/// One iteration of PageRank. Same recurrence as `src/analysis/js/pagerank.ts`.
 ///
-/// `rank` must hold the starting vector. The result is written back to `rank`,
-/// the L1 change of the last iteration to `error_out`, and the number of
-/// iterations is returned.
+/// Reads the ranks from `rank`, writes the new ones to `next` and returns the
+/// L1 norm of the change.
+///
+/// The caller loops over the iterations, because a browser starts with quickly
+/// compiled, slow code and switches to the optimized code only when a function
+/// is called again.
 ///
 /// # Safety
 ///
@@ -25,69 +28,42 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 /// memory: `n + 1` offsets, `offsets[n]` sources, and `n` elements each for
 /// `inverse_out_degree`, `rank`, `next` and `contribution`.
 #[no_mangle]
-pub unsafe extern "C" fn pagerank(
+pub unsafe extern "C" fn pagerank_step(
     n: usize,
     offsets: *const u32,
     sources: *const u32,
     inverse_out_degree: *const f64,
-    rank: *mut f64,
+    rank: *const f64,
     next: *mut f64,
     contribution: *mut f64,
     damping: f64,
-    tolerance: f64,
-    max_iterations: u32,
-    error_out: *mut f64,
-) -> u32 {
+) -> f64 {
     let offsets = from_raw_parts(offsets, n + 1);
     let sources = from_raw_parts(sources, offsets[n] as usize);
     let inverse_out_degree = from_raw_parts(inverse_out_degree, n);
-    let result = from_raw_parts_mut(rank, n);
-    let scratch = from_raw_parts_mut(next, n);
+    let rank = from_raw_parts(rank, n);
+    let next = from_raw_parts_mut(next, n);
     let contribution = from_raw_parts_mut(contribution, n);
 
-    let mut iterations = 0;
-    let mut error = f64::INFINITY;
-    {
-        let mut rank = &mut *result;
-        let mut next = &mut *scratch;
-
-        while iterations < max_iterations && error >= tolerance {
-            let mut dangling = 0.0;
-            for ((c, &r), &inverse) in contribution
-                .iter_mut()
-                .zip(rank.iter())
-                .zip(inverse_out_degree)
-            {
-                *c = r * inverse;
-                if inverse == 0.0 {
-                    dangling += r;
-                }
-            }
-
-            let base = (1.0 - damping + damping * dangling) / n as f64;
-            error = 0.0;
-            for ((value, &previous), range) in
-                next.iter_mut().zip(rank.iter()).zip(offsets.windows(2))
-            {
-                let mut sum = 0.0;
-                for &source in &sources[range[0] as usize..range[1] as usize] {
-                    sum += contribution[source as usize];
-                }
-                *value = base + damping * sum;
-                error += (*value - previous).abs();
-            }
-
-            core::mem::swap(&mut rank, &mut next);
-            iterations += 1;
+    let mut dangling = 0.0;
+    for ((c, &r), &inverse) in contribution.iter_mut().zip(rank).zip(inverse_out_degree) {
+        *c = r * inverse;
+        if inverse == 0.0 {
+            dangling += r;
         }
     }
 
-    // An odd number of swaps leaves the result in the scratch array.
-    if iterations % 2 == 1 {
-        result.copy_from_slice(scratch);
+    let base = (1.0 - damping + damping * dangling) / n as f64;
+    let mut error = 0.0;
+    for ((value, &previous), range) in next.iter_mut().zip(rank).zip(offsets.windows(2)) {
+        let mut sum = 0.0;
+        for &source in &sources[range[0] as usize..range[1] as usize] {
+            sum += contribution[source as usize];
+        }
+        *value = base + damping * sum;
+        error += (*value - previous).abs();
     }
-    *error_out = error;
-    iterations
+    error
 }
 
 /// Squared distances below this count as this, to bound the repulsion.

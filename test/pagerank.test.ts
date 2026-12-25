@@ -53,7 +53,7 @@ describe.each(['js', 'wasm'] as const)('PageRank on %s', (backend) => {
     },
   )
 
-  // The WASM kernel swaps two arrays, so odd and even counts end differently.
+  // The WASM ranks alternate between two arrays, so odd and even counts end differently.
   it.each([1, 2])('stops after %i iterations', async (maxIterations) => {
     const { nodeCount, edges, directed } = fixtures[0]
     const run = (name: 'js' | 'wasm') =>
