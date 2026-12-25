@@ -2,7 +2,14 @@
  * Every read and write of the host's data goes through here, so a change in
  * the App API, which is still in beta, stays in one file.
  */
-import type { ApiResult, ElementApi, IdType, TableApi } from 'cyweb/ApiTypes'
+import type {
+  ApiResult,
+  ElementApi,
+  IdType,
+  PositionRecord,
+  TableApi,
+  ViewportApi,
+} from 'cyweb/ApiTypes'
 
 import type { Backend, EdgeList } from './analysis/types'
 
@@ -67,4 +74,54 @@ export const writeNodeColumn = (
       nodeIds.map((id, i) => ({ id, column, value: values[i] })),
     ),
   )
+}
+
+/**
+ * Positions from before the first layout, per network. Moving nodes through the
+ * App API is not recorded for undo, at least not in the version this app is
+ * typed against, so without this a layout would destroy the user's arrangement.
+ * Kept outside the panel, which the host unmounts when another tab is opened.
+ */
+const originalPositions = new Map<IdType, PositionRecord>()
+
+/**
+ * Move every node and fit the view. `positions` is x0, y0, x1, y1, ... in the
+ * order of `nodeIds`. `restorePositions` takes it back.
+ */
+export const applyPositions = async (
+  viewportApi: ViewportApi,
+  networkId: IdType,
+  nodeIds: IdType[],
+  positions: Float64Array,
+): Promise<void> => {
+  if (!originalPositions.has(networkId)) {
+    const current = unwrap(viewportApi.getNodePositions(networkId))
+    originalPositions.set(networkId, current.positions)
+  }
+  const record: PositionRecord = {}
+  nodeIds.forEach((id, i) => {
+    record[id] = [positions[2 * i], positions[2 * i + 1]]
+  })
+  unwrap(viewportApi.updateNodePositions(networkId, record))
+  unwrap(await viewportApi.fit(networkId))
+}
+
+export const canRestorePositions = (networkId: IdType): boolean =>
+  originalPositions.has(networkId)
+
+/** Put the nodes back where they were before the first `applyPositions`. */
+export const restorePositions = async (
+  viewportApi: ViewportApi,
+  networkId: IdType,
+): Promise<void> => {
+  const original = originalPositions.get(networkId)
+  if (original === undefined) return
+  // The host rejects the whole update when one node has been deleted since.
+  const { positions } = unwrap(viewportApi.getNodePositions(networkId))
+  const remaining = Object.entries(original).filter(([id]) => id in positions)
+  unwrap(
+    viewportApi.updateNodePositions(networkId, Object.fromEntries(remaining)),
+  )
+  originalPositions.delete(networkId)
+  unwrap(await viewportApi.fit(networkId))
 }

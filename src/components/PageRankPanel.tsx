@@ -6,20 +6,13 @@ import {
   LinearProgress,
   Stack,
   Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
   TextField,
   Typography,
 } from '@mui/material'
 import { useState } from 'react'
 
 import { useElementApi } from 'cyweb/ElementApi'
-import { useCyWebEvent } from 'cyweb/EventBus'
 import { useTableApi } from 'cyweb/TableApi'
-import { useWorkspaceApi } from 'cyweb/WorkspaceApi'
 
 import {
   AnalysisCancelledError,
@@ -33,12 +26,8 @@ import {
   type PageRankResult,
 } from '../analysis/types'
 import { readNetwork, RESULT_COLUMN, writeNodeColumn } from '../host'
-
-const BACKEND_LABEL: Record<Backend, string> = {
-  js: 'Web Worker (TypeScript)',
-  wasm: 'WebAssembly (Rust)',
-  webgpu: 'WebGPU',
-}
+import { BACKEND_LABEL, messageOf, milliseconds, Results } from './shared'
+import { useCurrentNetwork } from './useCurrentNetwork'
 
 type Outcome =
   | { backend: Backend; result: PageRankResult; maxDifference?: number }
@@ -50,11 +39,8 @@ const maxDifference = (a: Float64Array, b: Float64Array): number => {
   return max
 }
 
-const messageOf = (cause: unknown): string =>
-  cause instanceof Error ? cause.message : String(cause)
-
 const PageRankPanel = (): JSX.Element => {
-  const workspaceApi = useWorkspaceApi()
+  const network = useCurrentNetwork()
   const elementApi = useElementApi()
   const tableApi = useTableApi()
 
@@ -69,21 +55,6 @@ const PageRankPanel = (): JSX.Element => {
   const [outcomes, setOutcomes] = useState<Outcome[]>([])
   const [analyzed, setAnalyzed] = useState('')
   const [error, setError] = useState<string>()
-
-  // The summary below is read from the host while rendering, so the panel has
-  // to render again when the current network changes.
-  const [, setRevision] = useState(0)
-  const refresh = (): void => setRevision((revision) => revision + 1)
-  useCyWebEvent('network:switched', refresh)
-  useCyWebEvent('network:loaded', refresh)
-  useCyWebEvent('network:changed', refresh)
-  useCyWebEvent('network:deleted', refresh)
-
-  const current = workspaceApi.getCurrentNetworkId()
-  const summary = current.success
-    ? workspaceApi.getNetworkSummary(current.data.networkId)
-    : undefined
-  const network = summary?.success ? summary.data : undefined
 
   const run = async (backends: readonly Backend[]): Promise<void> => {
     if (network === undefined) return
@@ -245,7 +216,6 @@ const ResultTable = ({
   result,
   maxDifference: difference,
 }: Extract<Outcome, { result: PageRankResult }>): JSX.Element => {
-  const milliseconds = (value: number): string => `${value.toFixed(1)} ms`
   const rows: Array<[string, string]> = [
     ['Compute', milliseconds(result.computeMs)],
     ['Setup', milliseconds(result.setupMs)],
@@ -260,28 +230,13 @@ const ResultTable = ({
   rows.push(['Node column', RESULT_COLUMN[backend]])
 
   return (
-    <Box data-testid={`result-${backend}`}>
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            <TableCell colSpan={2}>{BACKEND_LABEL[backend]}</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map(([name, value]) => (
-            <TableRow key={name}>
-              <TableCell>{name}</TableCell>
-              <TableCell align="right">{value}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+    <Results backend={backend} rows={rows}>
       {!result.converged && (
         <Alert severity="warning">
           Stopped at the iteration limit before reaching the tolerance.
         </Alert>
       )}
-    </Box>
+    </Results>
   )
 }
 

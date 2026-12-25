@@ -2,11 +2,15 @@ import { createAnalysisWorker } from './createWorker'
 import type {
   AnalysisRequest,
   AnalysisResponse,
+  AnalysisResult,
+  LayoutRequest,
+  LayoutResult,
+  PageRankRequest,
   PageRankResult,
 } from './types'
 
 interface Pending {
-  resolve: (result: PageRankResult) => void
+  resolve: (result: AnalysisResult) => void
   reject: (cause: Error) => void
 }
 
@@ -48,10 +52,7 @@ const start = async (): Promise<Worker> => {
   return worker
 }
 
-/** Run PageRank in the worker. The page stays responsive whatever the backend. */
-export const runInWorker = (
-  request: Omit<AnalysisRequest, 'id' | 'algorithm'>,
-): Promise<PageRankResult> =>
+const send = (request: AnalysisRequest): Promise<AnalysisResult> =>
   new Promise((resolve, reject) => {
     const id = nextId++
     pending.set(id, { resolve, reject })
@@ -60,13 +61,27 @@ export const runInWorker = (
       (worker) => {
         // Cancelled while the worker was still starting.
         if (!pending.has(id)) return
-        const message: AnalysisRequest = { ...request, id, algorithm: 'pagerank' }
         // Copied, not transferred: a comparison sends the same edges again.
-        worker.postMessage(message)
+        worker.postMessage({ id, request })
       },
       (cause: unknown) => stop(new Error(`Worker: ${String(cause)}`)),
     )
   })
+
+// The worker answers a request with the result type of its algorithm, which
+// the compiler cannot see across postMessage.
+
+/** Run PageRank in the worker. The page stays responsive whatever the backend. */
+export const runInWorker = (
+  request: Omit<PageRankRequest, 'algorithm'>,
+): Promise<PageRankResult> =>
+  send({ ...request, algorithm: 'pagerank' }) as Promise<PageRankResult>
+
+/** Run the force-directed layout in the worker. */
+export const runLayoutInWorker = (
+  request: Omit<LayoutRequest, 'algorithm'>,
+): Promise<LayoutResult> =>
+  send({ ...request, algorithm: 'layout' }) as Promise<LayoutResult>
 
 /**
  * Stop the worker and reject every run in progress. A kernel does not yield
