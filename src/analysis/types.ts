@@ -108,6 +108,48 @@ export type LayoutKernel = (
   params: LayoutKernelParams,
 ) => LayoutKernelResult | Promise<LayoutKernelResult>
 
+/** A graph in CSR form, in both directions. */
+export interface TwoWayCsr {
+  nodeCount: number
+  /** As in InCsr. */
+  inOffsets: Uint32Array
+  inSources: Uint32Array
+  /**
+   * The out-neighbours of node `i` are
+   * `outTargets[outOffsets[i]] .. outTargets[outOffsets[i + 1] - 1]`.
+   */
+  outOffsets: Uint32Array
+  outTargets: Uint32Array
+}
+
+export interface BetweennessParams {
+  /** When false, every edge can be followed in both directions. */
+  directed: boolean
+}
+
+/** What a betweenness kernel returns. */
+export interface BetweennessKernelResult {
+  /**
+   * For each node, the shortest paths through it between all ordered pairs of
+   * other nodes. A pair with several shortest paths shares 1 among them.
+   */
+  scores: Float64Array
+  /** See KernelResult. */
+  setupMs: number
+  computeMs: number
+  detail?: string
+}
+
+/** In an undirected graph, `scores` counts each unordered pair once. */
+export interface BetweennessResult extends BetweennessKernelResult {
+  backend: Backend
+  csrMs: number
+}
+
+export type BetweennessKernel = (
+  graph: TwoWayCsr,
+) => BetweennessKernelResult | Promise<BetweennessKernelResult>
+
 export interface PageRankRequest {
   algorithm: 'pagerank'
   backend: Backend
@@ -122,9 +164,19 @@ export interface LayoutRequest {
   params: LayoutParams
 }
 
-export type AnalysisRequest = PageRankRequest | LayoutRequest
+export interface BetweennessRequest {
+  algorithm: 'betweenness'
+  backend: Backend
+  edges: EdgeList
+  params: BetweennessParams
+}
 
-export type AnalysisResult = PageRankResult | LayoutResult
+export type AnalysisRequest =
+  | PageRankRequest
+  | LayoutRequest
+  | BetweennessRequest
+
+export type AnalysisResult = PageRankResult | LayoutResult | BetweennessResult
 
 export type AnalysisResponse =
   | { id: number; ok: true; result: AnalysisResult }

@@ -4,14 +4,14 @@ Network analysis inside [Cytoscape Web](https://web.cytoscape.org), computed
 entirely in the browser. No server is involved beyond the one that serves the
 app's static files.
 
-This is a proof of concept. It runs PageRank and a force-directed layout on
-three interchangeable backends, to find out how each behaves inside a Cytoscape
-Web app:
+This is a proof of concept. It runs PageRank, betweenness centrality and a
+force-directed layout on three interchangeable backends, to find out how each
+behaves inside a Cytoscape Web app:
 
 | Backend | Implementation | Precision |
 | --- | --- | --- |
 | Web Worker | TypeScript | 64-bit |
-| WebAssembly | Rust, a module of about 2 KB | 64-bit |
+| WebAssembly | Rust, a module of about 3 KB | 64-bit |
 | WebGPU | WGSL compute shaders | 32-bit |
 
 All three run in a Web Worker, so the page stays responsive, and run the same
@@ -39,6 +39,9 @@ tab is in the right panel. A run writes its result to a node table column
 an earlier run, and the column can be used in the Style panel like any other.
 "Run all and compare" also shows how far each result is from the TypeScript one.
 
+The CyAnalyzer Betweenness tab works the same way and writes `betweenness_js`,
+`betweenness_wasm` and `betweenness_webgpu`.
+
 The CyAnalyzer Layout tab lays the network out. "Run all and compare" shows the
 last layout, and the Show button of each result switches between them. "Restore
 original positions" brings back the arrangement from before the first run. It
@@ -51,7 +54,8 @@ Reload the host's page after a change: there is no hot reload inside the host.
 ```
 Cytoscape Web (page)                      Web Worker
   PageRankPanel ── host.ts                  analysis.worker.ts
-  LayoutPanel  │   reads nodes and edges,     └ run.ts, runLayout.ts
+  Betweenness… │   reads nodes and edges,     └ run.ts, runBetweenness.ts,
+  LayoutPanel  │                                runLayout.ts
        │       │   writes columns, positions     ├ csr.ts     edges → in-edge CSR
        └─ client.ts ───── postMessage ─────►     ├ js/        TypeScript
              Uint32Array sources, targets        ├ wasm/      Rust, from /wasm
@@ -62,9 +66,9 @@ Cytoscape Web (page)                      Web Worker
   another origin, and a federated app is always on another origin than its host.
   `createWorker.ts` starts it from a blob URL instead. A host whose Content
   Security Policy leaves `blob:` out of `worker-src` would block this.
-- **Adding a backend.** Implement `PageRankKernel` and `LayoutKernel`
-  (`types.ts`) and list them in `run.ts` and `runLayout.ts`. The
-  panels pick up everything in `BACKENDS`.
+- **Adding a backend.** Implement `PageRankKernel`, `BetweennessKernel` and
+  `LayoutKernel` (`types.ts`) and list them in `run.ts`, `runBetweenness.ts` and
+  `runLayout.ts`. The panels pick up everything in `BACKENDS`.
 - **Cancelling.** A kernel does not yield while it computes, so Cancel ends the
   worker, and the next run starts a new one.
 
@@ -78,16 +82,40 @@ Cytoscape Web (page)                      Web Worker
 - WebGPU does not read the change back after every iteration. It predicts how
   many are left, so it can run a few more iterations than the others.
 
+## What the betweenness numbers mean
+
+The backends run
+[Brandes' algorithm](https://doi.org/10.1080/0022250X.2001.9990249): one
+breadth-first search from every node, so the time is proportional to nodes times
+edges. The result matches `betweenness()` in igraph:
+
+- Scores are not normalized. In an undirected network each pair of nodes counts
+  once. Divide by (n-1)(n-2)/2, or by (n-1)(n-2) if directed, to normalize.
+- Parallel edges are separate shortest paths. NetworkX counts them as one, so it
+  gives other scores for a network that has them.
+- Edge weights are not supported yet.
+
+WebAssembly gives the same result as TypeScript, bit by bit. WebGPU differs:
+
+- It searches from up to 1024 nodes at once, and looks at every node on every
+  level of the search. That suits networks where a few steps lead anywhere. On
+  long chains and grids it wastes most of its work. [McLaughlin and
+  Bader](https://davidbader.net/publication/2014-m-ba/2014-m-ba.pdf) describe
+  GPU methods that switch between strategies to avoid this.
+- It counts paths in 32 bits, and stops with an error when there are more than
+  1e30 between two nodes. The others can count to about 1e308.
+
 ## Benchmark
 
 ```bash
 npm run build:bench
 ```
 
-writes `bench/dist/pagerank-benchmark.html`, a single file that opens with a
-double-click and needs neither a server nor Cytoscape Web. It times the three
-backends on random graphs from 8 thousand to 8 million edges, and "Copy results"
-gives the numbers as text. The graphs come from the R-MAT generator with the
+writes `pagerank-benchmark.html` and `betweenness-benchmark.html` to
+`bench/dist/`. Each is a single file that opens with a double-click and needs
+neither a server nor Cytoscape Web. It times the three backends on random graphs,
+from 8 thousand to 8 million edges for PageRank and from 2 thousand to 131
+thousand for betweenness, and "Copy results" gives the numbers as text. The graphs come from the R-MAT generator with the
 [Graph500](https://graph500.org/?page_id=12) probabilities, so they have a few
 very large hubs.
 
@@ -132,7 +160,8 @@ npm run build:wasm                # only after changing wasm/, needs Rust
 "Run all and compare" in the panel for that.
 
 `scripts/make-fixtures.py` regenerates the NetworkX reference values, and
-`scripts/make-layout-fixtures.py` the igraph ones.
+`scripts/make-betweenness-fixtures.py` and `scripts/make-layout-fixtures.py` the
+igraph ones.
 
 ## License
 

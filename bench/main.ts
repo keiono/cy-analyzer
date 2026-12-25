@@ -1,9 +1,23 @@
 import { BACKENDS, type Backend } from '../src/analysis/types'
 import BenchWorker from './bench.worker?worker&inline'
-import type { BenchMessage, SizeResult } from './types'
+import type {
+  Algorithm,
+  BenchMessage,
+  BenchRequest,
+  SizeResult,
+} from './types'
 
-/** 2^10 nodes and 8 thousand edges, up to 2^20 nodes and 8 million edges. */
-const SCALES = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+/**
+ * Sizes to measure. A graph has 2^scale nodes and 8 times as many edges.
+ * Betweenness takes 4 times as long with each step, so it stops earlier.
+ */
+const SCALES: Record<Algorithm, number[]> = {
+  pagerank: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+  betweenness: [8, 9, 10, 11, 12, 13, 14],
+}
+
+/** Written into the page by scripts/build-bench.mjs. */
+const algorithm = document.body.dataset.algorithm as Algorithm
 
 const OPEN_DIRECTLY =
   'this page is not allowed to start a worker. It is probably open in a ' +
@@ -80,7 +94,7 @@ const toText = (results: SizeResult[]): string => {
           ? [measurement.failure, '', '', '']
           : [
               measurement.medianMs.toFixed(2),
-              measurement.iterations,
+              measurement.iterations ?? '',
               measurement.runs,
               measurement.maxDifference.toExponential(2),
             ]
@@ -95,6 +109,7 @@ const toText = (results: SizeResult[]): string => {
     ),
   ].join('\t')
   return [
+    `algorithm: ${algorithm}`,
     `device: ${device}`,
     `browser: ${navigator.userAgent}`,
     describe(results),
@@ -146,7 +161,8 @@ startButton.addEventListener('click', () => {
   }
   // `?max=14` in the address stops at a smaller size, for a quick check.
   const max = Number(new URLSearchParams(location.search).get('max') ?? Infinity)
-  worker.postMessage(SCALES.filter((scale) => scale <= max))
+  const scales = SCALES[algorithm].filter((scale) => scale <= max)
+  worker.postMessage({ algorithm, scales } satisfies BenchRequest)
 })
 
 copyButton.addEventListener('click', () => {

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>PageRank benchmark</title>
+    <title>{{TITLE}} benchmark</title>
     <style>
       :root { color-scheme: light dark; }
       body { font: 16px/1.5 system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
@@ -15,8 +15,8 @@
       textarea { box-sizing: border-box; width: 100%; height: 12rem; margin-top: 1rem; font: 12px/1.4 ui-monospace, monospace; white-space: pre; }
     </style>
   </head>
-  <body>
-    <h1>PageRank benchmark</h1>
+  <body data-algorithm="{{ALGORITHM}}">
+    <h1>{{TITLE}} benchmark</h1>
     <p>
       Runs the three CyAnalyzer backends on random graphs of growing size, with
       the panel's default settings. Everything stays in this browser. Keep this

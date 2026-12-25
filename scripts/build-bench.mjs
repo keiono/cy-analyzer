@@ -1,5 +1,5 @@
-// Builds the benchmark into one HTML file with nothing to load, so it can be
-// opened by double-clicking it: no server, no Cytoscape Web.
+// Builds one HTML file per benchmark with nothing to load, so it can be opened
+// by double-clicking it: no server, no Cytoscape Web.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -24,12 +24,18 @@ const script = output
   .code // "</script" inside the code would end the element early.
   .replaceAll('</script', '<\\/script')
 
-const html = readFileSync(`${root}bench/template.html`, 'utf8').replace(
-  '/* BENCHMARK_SCRIPT */',
-  // A function, because "$&" and the like are special in a replacement string.
-  () => script,
-)
+const template = readFileSync(`${root}bench/template.html`, 'utf8')
 mkdirSync(`${root}bench/dist`, { recursive: true })
-const file = `${root}bench/dist/pagerank-benchmark.html`
-writeFileSync(file, html)
-process.stdout.write(`${file}: ${html.length} bytes\n`)
+for (const [algorithm, title] of [
+  ['pagerank', 'PageRank'],
+  ['betweenness', 'Betweenness'],
+]) {
+  const html = template
+    .replaceAll('{{TITLE}}', title)
+    .replace('{{ALGORITHM}}', algorithm)
+    // A function, because "$&" and the like are special in a replacement string.
+    .replace('/* BENCHMARK_SCRIPT */', () => script)
+  const file = `${root}bench/dist/${algorithm}-benchmark.html`
+  writeFileSync(file, html)
+  process.stdout.write(`${file}: ${html.length} bytes\n`)
+}
