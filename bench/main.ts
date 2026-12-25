@@ -5,6 +5,9 @@ import type { BenchMessage, SizeResult } from './types'
 /** 2^10 nodes and 8 thousand edges, up to 2^20 nodes and 8 million edges. */
 const SCALES = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
 
+/** The commit this page was built from, filled in by scripts/build-bench.mjs. */
+declare const __BUILD__: string
+
 const OPEN_DIRECTLY =
   'this page is not allowed to start a worker. It is probably open in a ' +
   'preview. Download the file and open it in Chrome from your disk.'
@@ -95,6 +98,7 @@ const toText = (results: SizeResult[]): string => {
     ),
   ].join('\t')
   return [
+    `build: ${__BUILD__}`,
     `device: ${device}`,
     `browser: ${navigator.userAgent}`,
     describe(results),
