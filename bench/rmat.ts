@@ -4,11 +4,26 @@ import type { EdgeList } from '../src/analysis/types'
 export const EDGE_FACTOR = 8
 
 /** Small seeded generator (mulberry32), so every machine gets the same graphs. */
-const createRandom = (seed: number) => (): number => {
+export const createRandom = (seed: number) => (): number => {
   seed = (seed + 0x6d2b79f5) | 0
   let t = Math.imul(seed ^ (seed >>> 15), seed | 1)
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+
+/** The numbers 0..count-1 in random order. */
+export const shuffledNumbers = (
+  count: number,
+  random: () => number,
+): Uint32Array => {
+  const shuffled = Uint32Array.from({ length: count }, (_, i) => i)
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    const swap = shuffled[i]
+    shuffled[i] = shuffled[j]
+    shuffled[j] = swap
+  }
+  return shuffled
 }
 
 /**
@@ -24,14 +39,7 @@ export const createRmatGraph = (scale: number): EdgeList => {
   const nodeCount = 2 ** scale
   const edgeCount = nodeCount * EDGE_FACTOR
 
-  const shuffled = Uint32Array.from({ length: nodeCount }, (_, i) => i)
-  for (let i = nodeCount - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    const swap = shuffled[i]
-    shuffled[i] = shuffled[j]
-    shuffled[j] = swap
-  }
-
+  const shuffled = shuffledNumbers(nodeCount, random)
   const sources = new Uint32Array(edgeCount)
   const targets = new Uint32Array(edgeCount)
   for (let e = 0; e < edgeCount; e++) {

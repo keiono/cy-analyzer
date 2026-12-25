@@ -7,6 +7,8 @@ import type {
   BetweennessResult,
   LayoutRequest,
   LayoutResult,
+  LeidenRequest,
+  LeidenResult,
   PageRankRequest,
   PageRankResult,
 } from './types'
@@ -90,6 +92,12 @@ export const runBetweennessInWorker = (
   request: Omit<BetweennessRequest, 'algorithm'>,
 ): Promise<BetweennessResult> =>
   send({ ...request, algorithm: 'betweenness' }) as Promise<BetweennessResult>
+
+/** Run Leiden community detection in the worker. */
+export const runLeidenInWorker = (
+  request: Omit<LeidenRequest, 'algorithm'>,
+): Promise<LeidenResult> =>
+  send({ ...request, algorithm: 'leiden' }) as Promise<LeidenResult>
 
 /**
  * Stop the worker and reject every run in progress. A kernel does not yield

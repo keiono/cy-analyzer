@@ -5,6 +5,8 @@
 //! that does so is `src/analysis/wasm/`, one file per kernel.
 #![no_std]
 
+mod leiden;
+
 use core::arch::wasm32::*;
 use core::slice::{from_raw_parts, from_raw_parts_mut};
 

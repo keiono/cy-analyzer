@@ -1,6 +1,6 @@
 import type { Backend } from '../src/analysis/types'
 
-export type Algorithm = 'pagerank' | 'betweenness'
+export type Algorithm = 'pagerank' | 'betweenness' | 'leiden'
 
 /** What the page asks the worker to measure. */
 export interface BenchRequest {
@@ -16,7 +16,9 @@ export interface Measurement {
   /** Only for an algorithm that iterates until it converges. */
   iterations?: number
   /** Largest difference of any node's value from the TypeScript result. */
-  maxDifference: number
+  maxDifference?: number
+  /** Only for communities: higher is better. */
+  modularity?: number
   detail?: string
 }
 

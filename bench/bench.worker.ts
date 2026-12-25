@@ -1,6 +1,5 @@
 import { BACKENDS, type Backend } from '../src/analysis/types'
-import { PREPARE, type Run } from './algorithms'
-import { createRmatGraph } from './rmat'
+import { CREATE_GRAPH, PREPARE, type Run } from './algorithms'
 import type {
   BenchMessage,
   BenchRequest,
@@ -25,10 +24,16 @@ const median = (values: number[]): number => {
     : (sorted[middle - 1] + sorted[middle]) / 2
 }
 
+const maxDifference = (a: Float64Array, b: Float64Array): number => {
+  let max = 0
+  for (let i = 0; i < a.length; i++) max = Math.max(max, Math.abs(a[i] - b[i]))
+  return max
+}
+
 const measure = async (
   run: () => Promise<Run>,
   reference: Float64Array | undefined,
-): Promise<{ measurement: Measurement; values: Float64Array }> => {
+): Promise<{ measurement: Measurement; values?: Float64Array }> => {
   // Not timed, unless it is long: it compiles code and wakes the GPU.
   const warmUp = await run()
 
@@ -44,18 +49,12 @@ const measure = async (
   }
 
   const { values } = warmUp
-  let maxDifference = 0
-  if (reference !== undefined) {
-    for (let i = 0; i < reference.length; i++) {
-      const difference = Math.abs(values[i] - reference[i])
-      if (difference > maxDifference) maxDifference = difference
-    }
-  }
   const measurement = {
     medianMs: median(times),
     runs: times.length,
     iterations: warmUp.iterations,
-    maxDifference,
+    maxDifference: values && maxDifference(values, reference ?? values),
+    modularity: warmUp.modularity,
     detail: warmUp.detail,
   }
   return { measurement, values }
@@ -65,7 +64,7 @@ const run = async ({ algorithm, scales }: BenchRequest): Promise<void> => {
   for (const scale of scales) {
     const size = `${(2 ** scale).toLocaleString('en')} nodes`
     post({ kind: 'progress', text: `${size}: creating the graph` })
-    const edges = createRmatGraph(scale)
+    const edges = CREATE_GRAPH[algorithm](scale)
     const runOn = PREPARE[algorithm](edges)
     // TypeScript is measured first, and the others are compared with it.
     let reference: Float64Array | undefined

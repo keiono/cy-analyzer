@@ -27,6 +27,12 @@ export const CyAnalyzerApp: CyAppWithLifecycle = {
     },
     {
       slot: 'right-panel',
+      id: 'LeidenPanel',
+      title: 'CyAnalyzer Leiden',
+      component: lazy(() => import('./components/LeidenPanel')),
+    },
+    {
+      slot: 'right-panel',
       id: 'LayoutPanel',
       title: 'CyAnalyzer Layout',
       component: lazy(() => import('./components/LayoutPanel')),

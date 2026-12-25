@@ -150,6 +150,57 @@ export type BetweennessKernel = (
   graph: TwoWayCsr,
 ) => BetweennessKernelResult | Promise<BetweennessKernelResult>
 
+/**
+ * An undirected graph for Leiden. Each edge is entered in both directions, but
+ * a self-loop is not entered at all: it changes no decision, only `strengths`.
+ */
+export interface LeidenGraph {
+  nodeCount: number
+  offsets: Uint32Array
+  targets: Uint32Array
+  /** Whole numbers of at least 1. */
+  weights: Float64Array
+  /** The degree of each node. A self-loop counts twice. */
+  strengths: Float64Array
+}
+
+export interface LeidenParams {
+  /** Above 1 finds more and smaller communities, below 1 fewer and larger. */
+  resolution: number
+  /** Each one starts from the result of the last. Stops when nothing moves. */
+  iterations: number
+  /** The same seed gives the same result. */
+  seed: number
+}
+
+/** What a Leiden kernel gets. `resolution` is divided by the total strength. */
+export type LeidenKernelParams = LeidenParams
+
+/** What a Leiden kernel returns. */
+export interface LeidenKernelResult {
+  /** The community of each node, numbered from 0 without gaps. */
+  communities: Uint32Array
+  iterations: number
+  /** See KernelResult. */
+  setupMs: number
+  computeMs: number
+  detail?: string
+}
+
+/** Community 1 is the largest one, 2 the next, and so on. */
+export interface LeidenResult extends LeidenKernelResult {
+  backend: Backend
+  communityCount: number
+  /** What the algorithm maximizes, with the resolution it ran with. */
+  modularity: number
+  csrMs: number
+}
+
+export type LeidenKernel = (
+  graph: LeidenGraph,
+  params: LeidenKernelParams,
+) => LeidenKernelResult | Promise<LeidenKernelResult>
+
 export interface PageRankRequest {
   algorithm: 'pagerank'
   backend: Backend
@@ -171,12 +222,24 @@ export interface BetweennessRequest {
   params: BetweennessParams
 }
 
+export interface LeidenRequest {
+  algorithm: 'leiden'
+  backend: Backend
+  edges: EdgeList
+  params: LeidenParams
+}
+
 export type AnalysisRequest =
   | PageRankRequest
   | LayoutRequest
   | BetweennessRequest
+  | LeidenRequest
 
-export type AnalysisResult = PageRankResult | LayoutResult | BetweennessResult
+export type AnalysisResult =
+  | PageRankResult
+  | LayoutResult
+  | BetweennessResult
+  | LeidenResult
 
 export type AnalysisResponse =
   | { id: number; ok: true; result: AnalysisResult }

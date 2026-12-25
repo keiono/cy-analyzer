@@ -1,5 +1,6 @@
 import { runBetweenness } from './runBetweenness'
 import { runLayout } from './runLayout'
+import { runLeiden } from './runLeiden'
 import { runPageRank } from './run'
 import type {
   AnalysisRequest,
@@ -21,12 +22,15 @@ const run = (request: AnalysisRequest): Promise<AnalysisResult> => {
       return runLayout(request)
     case 'betweenness':
       return runBetweenness(request)
+    case 'leiden':
+      return runLeiden(request)
   }
 }
 
 /** The array in a result, which is handed over instead of copied. */
-const valuesOf = (result: AnalysisResult): Float64Array => {
+const valuesOf = (result: AnalysisResult): Float64Array | Uint32Array => {
   if ('ranks' in result) return result.ranks
+  if ('communities' in result) return result.communities
   return 'scores' in result ? result.scores : result.positions
 }
 

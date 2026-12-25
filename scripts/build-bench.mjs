@@ -38,6 +38,7 @@ mkdirSync(`${root}bench/dist`, { recursive: true })
 for (const [algorithm, title] of [
   ['pagerank', 'PageRank'],
   ['betweenness', 'Betweenness'],
+  ['leiden', 'Leiden'],
 ]) {
   const html = template
     .replaceAll('{{TITLE}}', title)
