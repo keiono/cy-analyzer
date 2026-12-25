@@ -19,6 +19,9 @@ const SCALES: Record<Algorithm, number[]> = {
 /** Written into the page by scripts/build-bench.mjs. */
 const algorithm = document.body.dataset.algorithm as Algorithm
 
+/** The commit this page was built from, filled in by scripts/build-bench.mjs. */
+declare const __BUILD__: string
+
 const OPEN_DIRECTLY =
   'this page is not allowed to start a worker. It is probably open in a ' +
   'preview. Download the file and open it in Chrome from your disk.'
@@ -110,6 +113,7 @@ const toText = (results: SizeResult[]): string => {
   ].join('\t')
   return [
     `algorithm: ${algorithm}`,
+    `build: ${__BUILD__}`,
     `device: ${device}`,
     `browser: ${navigator.userAgent}`,
     describe(results),

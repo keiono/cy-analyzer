@@ -119,6 +119,11 @@ thousand for betweenness, and "Copy results" gives the numbers as text. The grap
 [Graph500](https://graph500.org/?page_id=12) probabilities, so they have a few
 very large hubs.
 
+Keep DevTools closed while it runs. Chrome [replaces optimized WebAssembly with
+baseline code](https://v8.dev/docs/wasm-compilation-pipeline) while it is open,
+which made the WASM backend 2 to 3 times slower in a test. This applies to the times in
+the panels as well.
+
 Times include copying the graph to the GPU and the result back, but not building
 the CSR arrays or compiling the shaders.
 

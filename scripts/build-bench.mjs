@@ -1,6 +1,7 @@
 // Builds one HTML file per benchmark with nothing to load, so it can be opened
 // by double-clicking it: no server, no Cytoscape Web.
 
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -8,11 +9,19 @@ import { build } from 'vite'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
+// "-dirty" marks a build with uncommitted changes.
+const commit = execFileSync(
+  'git',
+  ['describe', '--always', '--dirty', '--exclude=*'],
+  { cwd: root, encoding: 'utf8' },
+).trim()
+
 const [{ output }] = await build({
   root,
   // Not vite.config.ts, which builds the federated app.
   configFile: false,
   logLevel: 'warn',
+  define: { __BUILD__: JSON.stringify(commit) },
   build: {
     write: false,
     target: 'esnext',
