@@ -11,14 +11,21 @@ import {
 import { getGpuDevice } from './device'
 
 /**
- * Edges looked at in one level of one batch, at most. It decides how many
- * sources a batch has: more use the GPU better, but one level of a batch is the
- * smallest piece of work, and the GPU cannot draw the screen during it.
+ * Edges looked at in one submission, at most. The GPU cannot draw the screen
+ * during a submission. One level of a batch is the smallest piece of work, so
+ * this also limits how many sources a batch has.
+ *
+ * Batches should be as large as that allows. The edges of one node are read one
+ * after another, so every level waits for the node with the most edges, and
+ * smaller batches mean more levels in total.
  */
-const EDGES_PER_LEVEL = 2 ** 26
-
-/** The same for one submission, which has as many levels as fit. */
 const EDGES_PER_SUBMISSION = 2 ** 28
+
+/**
+ * Nodes times sources in a batch, at most. Each takes 12 bytes, so this is
+ * 384 MiB. It matters for networks with few edges per node.
+ */
+const CELLS_PER_BATCH = 2 ** 25
 
 /** More sources than this per batch gain little and take memory. */
 const MAX_BATCH_WIDTH = 1024
@@ -134,7 +141,8 @@ export const betweennessWebGpu: BetweennessKernel = async (graph) => {
   const widthLimit = Math.min(
     MAX_BATCH_WIDTH,
     sources.length,
-    EDGES_PER_LEVEL / edgesPerSource,
+    EDGES_PER_SUBMISSION / edgesPerSource,
+    CELLS_PER_BATCH / n,
   )
   const width =
     SOURCES_PER_WORKGROUP *
