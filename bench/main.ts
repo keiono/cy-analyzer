@@ -5,6 +5,10 @@ import type { BenchMessage, SizeResult } from './types'
 /** 2^10 nodes and 8 thousand edges, up to 2^20 nodes and 8 million edges. */
 const SCALES = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
 
+const OPEN_DIRECTLY =
+  'this page is not allowed to start a worker. It is probably open in a ' +
+  'preview. Download the file and open it in Chrome from your disk.'
+
 const element = <T extends HTMLElement>(id: string): T =>
   document.getElementById(id) as T
 
@@ -99,6 +103,12 @@ const toText = (results: SizeResult[]): string => {
   ].join('\n')
 }
 
+if (!('gpu' in navigator)) {
+  status.textContent =
+    'WebGPU is not available here. If this is a preview, download the file ' +
+    'and open it in Chrome from your disk.'
+}
+
 startButton.addEventListener('click', () => {
   const results: SizeResult[] = []
   startButton.disabled = true
@@ -128,7 +138,12 @@ startButton.addEventListener('click', () => {
     // The sizes measured so far are still worth copying.
     if (data.kind === 'failed') finish(`Stopped: ${data.message}`)
   }
-  worker.onerror = (event) => finish(`Stopped: ${event.message}`)
+  worker.onerror = (event) => {
+    // A worker that never started reports an event without a message. A preview
+    // inside another app causes it, by blocking workers with its Content
+    // Security Policy.
+    finish(`Stopped: ${event.message || OPEN_DIRECTLY}`)
+  }
   // `?max=14` in the address stops at a smaller size, for a quick check.
   const max = Number(new URLSearchParams(location.search).get('max') ?? Infinity)
   worker.postMessage(SCALES.filter((scale) => scale <= max))
