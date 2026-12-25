@@ -153,7 +153,8 @@ export const runLevels = (
     inRanges(nodeCount, steps.weighCuts)
     inRanges(nodeCount, (first, last) => steps.refine(first, last, resolution))
     const count = steps.contract(nodeCount, firstLevelNodeCount)
-    // No two nodes were worth merging, so their communities were not either.
+    // No merge gained anything. Since no node gains by leaving its community
+    // either, the communities are worth exactly as much as their single nodes.
     if (count === nodeCount) return
 
     inRanges(count, steps.aggregate)

@@ -86,6 +86,25 @@ describe.each(['js', 'wasm'] as const)('Leiden on %s', (backend) => {
     },
   )
 
+  it('never gets worse with another iteration', async () => {
+    // Two nodes that gain only a little from being together, and real graphs.
+    const pair = { nodeCount: 2, edges: [[0, 1]], resolution: 1.99 }
+    for (const { nodeCount, edges, resolution } of [pair, ...fixtures]) {
+      for (let seed = 0; seed < 20; seed++) {
+        let previous = -Infinity
+        for (let iterations = 1; iterations <= 4; iterations++) {
+          const result = await run(nodeCount, edges, {
+            resolution,
+            iterations,
+            seed,
+          })
+          expect(result.modularity).toBeGreaterThan(previous - 1e-9)
+          previous = result.modularity
+        }
+      }
+    }
+  })
+
   it('numbers communities from 1, the largest first', async () => {
     const { nodeCount, edges } = fixtures[4]
     const { communities, communityCount } = await run(nodeCount, edges)

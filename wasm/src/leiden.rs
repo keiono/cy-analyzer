@@ -262,7 +262,7 @@ pub unsafe extern "C" fn leiden_refine(w: &Workspace, first: usize, last: usize,
                 best_gain = gain;
             }
         }
-        let alone = exp(-best_gain / THETA);
+        let alone = if best_gain > 0.0 { 0.0 } else { 1.0 };
         let mut sum = alone;
         for j in 0..found {
             let gain = at!(w.chance, j);

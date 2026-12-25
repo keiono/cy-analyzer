@@ -131,6 +131,8 @@ on every backend.
   also that of igraph.
 - TypeScript and WebAssembly give the same partition for the same seed. Its
   modularity is distributed like that of `community_leiden()` in igraph.
+- Unlike in the paper, refining leaves a node alone only when no merge gains
+  anything. This ensures that another iteration never makes a result worse.
 
 WebGPU runs a variant, because the original moves one node at a time:
 

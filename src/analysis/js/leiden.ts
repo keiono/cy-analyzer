@@ -251,7 +251,6 @@ export const createStepsJs = (
           neighborWeight[r] += weights[k]
         }
 
-        // Staying alone gains 0 and is one of the choices.
         let bestGain = 0
         for (let j = 0; j < found; j++) {
           const r = neighbors[j]
@@ -262,7 +261,10 @@ export const createStepsJs = (
           chance[j] = gain
           if (gain > bestGain) bestGain = gain
         }
-        const alone = exp(-bestGain / THETA)
+        // Staying alone gains 0. Unlike in the paper, it is a choice only if no
+        // merge gains more. Otherwise chance could leave every node alone, and
+        // runLevels() would drop a community that is worth keeping.
+        const alone = bestGain > 0 ? 0 : 1
         let sum = alone
         for (let j = 0; j < found; j++) {
           chance[j] = chance[j] < 0 ? 0 : exp((chance[j] - bestGain) / THETA)
