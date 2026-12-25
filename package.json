@@ -1,7 +1,7 @@
 {
   "name": "cy-analyzer",
   "version": "0.1.0",
-  "description": "Browser-only network analysis for Cytoscape Web: PageRank on Web Worker, WebAssembly and WebGPU",
+  "description": "Browser-only network analysis for Cytoscape Web: PageRank and a force-directed layout on Web Worker, WebAssembly and WebGPU",
   "private": true,
   "type": "module",
   "engines": {

@@ -63,14 +63,69 @@ export type PageRankKernel = (
   params: PageRankParams,
 ) => KernelResult | Promise<KernelResult>
 
-export interface AnalysisRequest {
-  id: number
+export interface LayoutParams {
+  /** Distance at which the attraction of one edge balances the repulsion. */
+  idealLength: number
+  /**
+   * Pull towards the origin, proportional to the distance from it. It keeps
+   * disconnected parts from drifting away. 0 is the original algorithm.
+   */
+  gravity: number
+  /** Always run in full: the step limit cools down to 0 over this many. */
+  iterations: number
+}
+
+/** What a layout kernel gets. Lengths are in units of the ideal length. */
+export interface LayoutKernelParams {
+  gravity: number
+  iterations: number
+  /** The longest step a node can take in the first iteration. */
+  initialTemperature: number
+}
+
+/** What a layout kernel returns. */
+export interface LayoutKernelResult {
+  /** x0, y0, x1, y1, ... */
+  positions: Float64Array
+  /** See KernelResult. */
+  setupMs: number
+  computeMs: number
+  detail?: string
+}
+
+export interface LayoutResult extends LayoutKernelResult {
+  backend: Backend
+  csrMs: number
+}
+
+/**
+ * Lay out a graph from the given starting positions, which it must not change.
+ * In `graph` every edge is entered in both directions.
+ */
+export type LayoutKernel = (
+  graph: InCsr,
+  start: Float64Array,
+  params: LayoutKernelParams,
+) => LayoutKernelResult | Promise<LayoutKernelResult>
+
+export interface PageRankRequest {
   algorithm: 'pagerank'
   backend: Backend
   edges: EdgeList
   params: PageRankParams
 }
 
+export interface LayoutRequest {
+  algorithm: 'layout'
+  backend: Backend
+  edges: EdgeList
+  params: LayoutParams
+}
+
+export type AnalysisRequest = PageRankRequest | LayoutRequest
+
+export type AnalysisResult = PageRankResult | LayoutResult
+
 export type AnalysisResponse =
-  | { id: number; ok: true; result: PageRankResult }
+  | { id: number; ok: true; result: AnalysisResult }
   | { id: number; ok: false; message: string }

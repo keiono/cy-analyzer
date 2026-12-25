@@ -1,10 +1,10 @@
 import { buildInCsr } from './csr'
 import { pageRankJs } from './js/pagerank'
 import type {
-  AnalysisRequest,
   Backend,
   PageRankKernel,
   PageRankParams,
+  PageRankRequest,
   PageRankResult,
 } from './types'
 import { pageRankWasm } from './wasm/pagerank'
@@ -27,12 +27,12 @@ const validate = ({ damping, tolerance, maxIterations }: PageRankParams) => {
   }
 }
 
-/** Run one request. The worker's whole job, kept apart so tests can call it. */
+/** Run one request. Kept apart from the worker so tests can call it. */
 export const runPageRank = async ({
   backend,
   edges,
   params,
-}: Omit<AnalysisRequest, 'id' | 'algorithm'>): Promise<PageRankResult> => {
+}: Omit<PageRankRequest, 'algorithm'>): Promise<PageRankResult> => {
   validate(params)
   if (edges.nodeCount === 0) throw new Error('The network has no nodes')
 

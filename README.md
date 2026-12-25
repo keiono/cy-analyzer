@@ -4,18 +4,18 @@ Network analysis inside [Cytoscape Web](https://web.cytoscape.org), computed
 entirely in the browser. No server is involved beyond the one that serves the
 app's static files.
 
-This is a proof of concept. It runs one algorithm, PageRank, on three
-interchangeable backends, to find out how each behaves inside a Cytoscape Web
-app:
+This is a proof of concept. It runs PageRank and a force-directed layout on
+three interchangeable backends, to find out how each behaves inside a Cytoscape
+Web app:
 
 | Backend | Implementation | Precision |
 | --- | --- | --- |
 | Web Worker | TypeScript | 64-bit |
-| WebAssembly | Rust, a module of about 1 KB | 64-bit |
+| WebAssembly | Rust, a module of about 2 KB | 64-bit |
 | WebGPU | WGSL compute shaders | 32-bit |
 
-All three run in a Web Worker, so the page stays responsive, and use the same
-power iteration on the same CSR arrays.
+All three run in a Web Worker, so the page stays responsive, and run the same
+algorithm on the same CSR arrays.
 
 ## Use it
 
@@ -39,6 +39,11 @@ tab is in the right panel. A run writes its result to a node table column
 an earlier run, and the column can be used in the Style panel like any other.
 "Run all and compare" also shows how far each result is from the TypeScript one.
 
+The CyAnalyzer Layout tab lays the network out. "Run all and compare" shows the
+last layout, and the Show button of each result switches between them. "Restore
+original positions" brings back the arrangement from before the first run. It
+works until the page is reloaded.
+
 Reload the host's page after a change: there is no hot reload inside the host.
 
 ## How it works
@@ -46,23 +51,24 @@ Reload the host's page after a change: there is no hot reload inside the host.
 ```
 Cytoscape Web (page)                      Web Worker
   PageRankPanel ── host.ts                  analysis.worker.ts
-       │   reads nodes and edges,             └ run.ts
-       │   writes the result column              ├ csr.ts     edges → in-edge CSR
+  LayoutPanel  │   reads nodes and edges,     └ run.ts, runLayout.ts
+       │       │   writes columns, positions     ├ csr.ts     edges → in-edge CSR
        └─ client.ts ───── postMessage ─────►     ├ js/        TypeScript
              Uint32Array sources, targets        ├ wasm/      Rust, from /wasm
-             ◄──────── Float64Array ranks        └ webgpu/    WGSL
+             ◄──────── Float64Array result       └ webgpu/    WGSL
 ```
 
 - **Starting the worker.** A browser refuses `new Worker(url)` for a script from
   another origin, and a federated app is always on another origin than its host.
   `createWorker.ts` starts it from a blob URL instead. A host whose Content
   Security Policy leaves `blob:` out of `worker-src` would block this.
-- **Adding a backend.** Implement `PageRankKernel` (`types.ts`) and list it in
-  `run.ts`. The panel picks up everything in `BACKENDS`.
+- **Adding a backend.** Implement `PageRankKernel` and `LayoutKernel`
+  (`types.ts`) and list them in `run.ts` and `runLayout.ts`. The
+  panels pick up everything in `BACKENDS`.
 - **Cancelling.** A kernel does not yield while it computes, so Cancel ends the
   worker, and the next run starts a new one.
 
-## What the numbers mean
+## What the PageRank numbers mean
 
 - Parallel edges each count. Edge weights are not supported yet.
 - An undirected self-loop counts once, as in NetworkX.
@@ -72,11 +78,36 @@ Cytoscape Web (page)                      Web Worker
 - WebGPU reads the change back every 8 iterations, so it can run up to 7 more
   iterations than the others.
 
+## What the layout computes
+
+[Fruchterman-Reingold](https://doi.org/10.1002/spe.4380211102), with the
+repulsion between all pairs of nodes. Each iteration therefore takes time
+proportional to the square of the number of nodes, all of it independent per
+node, which is what a GPU is good at.
+
+- **It compares backends, not layout algorithms.** All of them compute the same
+  n² distances. A CPU layout for large graphs would approximate the repulsion
+  (Barnes-Hut) and beat both CPU timings here.
+- **WebAssembly uses SIMD**, two 64-bit lanes, and needs a browser that has it.
+  TypeScript cannot. Its result is identical to the TypeScript one, bit by bit.
+- **WebGPU ends in a different layout.** It computes in 32 bits. After 10
+  iterations its nodes are close to the others', but the layout amplifies every
+  rounding difference, so after 200 they are elsewhere. That is a property of
+  the algorithm: igraph differs from itself in the same way when only its noise
+  of 1e-9 changes. Compare the mean edge length instead of positions.
+- Differences from the paper: no frame around the layout, a weak pull to the
+  centre (gravity) that holds disconnected parts together, a fixed spiral as the
+  starting positions, and linear cooling. With gravity 0 it matches igraph.
+- "Ideal edge length" is where one edge balances the repulsion of its two ends
+  alone. The repulsion of all other nodes makes edges longer than that.
+- WebGPU splits its work into short submissions, because the same GPU draws the
+  screen.
+
 ## Develop
 
 ```bash
 npm run typecheck
-npm test                          # TypeScript and WASM against NetworkX
+npm test                          # TypeScript and WASM against NetworkX and igraph
 npm run build && npm run verify   # the federation contract
 npm run build:wasm                # only after changing wasm/, needs Rust
 ```
@@ -84,7 +115,8 @@ npm run build:wasm                # only after changing wasm/, needs Rust
 `npm test` does not cover the WebGPU backend, because Node.js has no WebGPU. Use
 "Run all and compare" in the panel for that.
 
-`scripts/make-fixtures.py` regenerates the NetworkX reference values.
+`scripts/make-fixtures.py` regenerates the NetworkX reference values, and
+`scripts/make-layout-fixtures.py` the igraph ones.
 
 ## License
 
