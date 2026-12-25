@@ -1,0 +1,28 @@
+import { lazy } from 'react'
+
+import type { CyAppWithLifecycle } from 'cyweb/ApiTypes'
+import { description, displayName, id, version } from 'virtual:cyweb-app-meta'
+
+import { disposeAnalysisClient } from './analysis/client'
+
+export const CyAnalyzerApp: CyAppWithLifecycle = {
+  id,
+  name: displayName,
+  description,
+  version,
+  apiVersion: '1.0',
+
+  resources: [
+    {
+      slot: 'right-panel',
+      id: 'PageRankPanel',
+      title: 'CyAnalyzer',
+      component: lazy(() => import('./components/PageRankPanel')),
+    },
+  ],
+
+  unmount(): void {
+    // The host knows nothing about the worker, so it has to be stopped here.
+    disposeAnalysisClient()
+  },
+}
