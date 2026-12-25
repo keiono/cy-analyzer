@@ -25,24 +25,29 @@ import { useCurrentNetwork } from './useCurrentNetwork'
 /** One finished run, with what the panel shows of it. */
 export interface CentralityRun {
   /** One value per node, written to the node table. */
-  values: Float64Array
+  values: Float64Array | Uint32Array
   computeMs: number
   setupMs: number
   csrMs: number
   detail?: string
   /** Rows particular to the algorithm. */
-  rows: Array<[name: string, value: string]>
+  rows: Row[]
   warning?: string
 }
 
 type Outcome =
-  | { backend: Backend; result: CentralityRun; maxDifference?: number }
+  | { backend: Backend; result: CentralityRun; comparison?: Row }
   | { backend: Backend; failure: string }
 
-const maxDifference = (a: Float64Array, b: Float64Array): number => {
+type Row = [name: string, value: string]
+type Values = CentralityRun['values']
+
+const maxDifference = (values: Values, reference: Values): Row => {
   let max = 0
-  for (let i = 0; i < a.length; i++) max = Math.max(max, Math.abs(a[i] - b[i]))
-  return max
+  for (let i = 0; i < values.length; i++) {
+    max = Math.max(max, Math.abs(values[i] - reference[i]))
+  }
+  return ['Max difference from TypeScript', max.toExponential(2)]
 }
 
 interface Props {
@@ -51,6 +56,8 @@ interface Props {
   description?: string
   testId: string
   run: (backend: Backend, edges: EdgeList) => Promise<CentralityRun>
+  /** How far a result is from the TypeScript one, as a row to show. */
+  compare?: (values: Values, reference: Values) => Row
   /** The inputs for the parameters. */
   children: ReactNode
 }
@@ -62,6 +69,7 @@ export const CentralityPanel = ({
   description,
   testId,
   run,
+  compare = maxDifference,
   children,
 }: Props): JSX.Element => {
   const network = useCurrentNetwork()
@@ -83,7 +91,7 @@ export const CentralityPanel = ({
     try {
       const { nodeIds, edges } = readNetwork(elementApi, networkId)
       const finished: Outcome[] = []
-      let reference: Float64Array | undefined
+      let reference: Values | undefined
 
       // One after another, so the timings do not disturb each other.
       for (const backend of backends) {
@@ -100,7 +108,7 @@ export const CentralityPanel = ({
           finished.push({
             backend,
             result,
-            maxDifference: reference && maxDifference(result.values, reference),
+            comparison: reference && compare(result.values, reference),
           })
           if (backend === 'js') reference = result.values
         } catch (cause) {
@@ -203,20 +211,18 @@ export const CentralityPanel = ({
 const ResultTable = ({
   backend,
   result,
-  maxDifference: difference,
+  comparison,
   column,
 }: Extract<Outcome, { result: CentralityRun }> & {
   column: string
 }): JSX.Element => {
-  const rows: Array<[string, string]> = [
+  const rows: Row[] = [
     ['Compute', milliseconds(result.computeMs)],
     ['Setup', milliseconds(result.setupMs)],
     ['Build CSR', milliseconds(result.csrMs)],
     ...result.rows,
   ]
-  if (difference !== undefined) {
-    rows.push(['Max difference from TypeScript', difference.toExponential(2)])
-  }
+  if (comparison !== undefined) rows.push(comparison)
   if (result.detail) rows.push(['Device', result.detail])
   rows.push(['Node column', column])
 

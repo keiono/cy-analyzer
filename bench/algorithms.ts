@@ -4,12 +4,27 @@ import {
   BETWEENNESS_KERNELS,
   buildTwoWayCsr,
 } from '../src/analysis/runBetweenness'
-import type { Backend, EdgeList, PageRankParams } from '../src/analysis/types'
+import { modularity } from '../src/analysis/partition'
+import {
+  buildLeidenGraph,
+  kernelParams,
+  LEIDEN_KERNELS,
+} from '../src/analysis/runLeiden'
+import type {
+  Backend,
+  EdgeList,
+  LeidenParams,
+  PageRankParams,
+} from '../src/analysis/types'
+import { createPlantedGraph } from './planted'
+import { createRmatGraph } from './rmat'
 import type { Algorithm } from './types'
 
 export interface Run {
-  /** One value per node. */
-  values: Float64Array
+  /** One value per node, to compare with the TypeScript result. */
+  values?: Float64Array
+  /** For communities, which have no value to compare. */
+  modularity?: number
   computeMs: number
   iterations?: number
   detail?: string
@@ -26,6 +41,15 @@ const PAGERANK_PARAMS: PageRankParams = {
   directed: false,
 }
 
+const LEIDEN_PARAMS: LeidenParams = { resolution: 1, iterations: 2, seed: 0 }
+
+/** The graph with 2^scale nodes that an algorithm is measured on. */
+export const CREATE_GRAPH: Record<Algorithm, (scale: number) => EdgeList> = {
+  pagerank: createRmatGraph,
+  betweenness: createRmatGraph,
+  leiden: createPlantedGraph,
+}
+
 export const PREPARE: Record<Algorithm, Prepare> = {
   pagerank: (edges) => {
     const graph = buildInCsr(edges, PAGERANK_PARAMS.directed)
@@ -39,6 +63,18 @@ export const PREPARE: Record<Algorithm, Prepare> = {
     return async (backend) => {
       const result = await BETWEENNESS_KERNELS[backend](graph)
       return { ...result, values: result.scores }
+    }
+  },
+  leiden: (edges) => {
+    const graph = buildLeidenGraph(edges)
+    const params = kernelParams(graph, LEIDEN_PARAMS)
+    return async (backend) => {
+      const result = await LEIDEN_KERNELS[backend](graph, params)
+      const { resolution } = LEIDEN_PARAMS
+      return {
+        ...result,
+        modularity: modularity(graph, result.communities, resolution),
+      }
     }
   },
 }

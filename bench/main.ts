@@ -14,6 +14,7 @@ import type {
 const SCALES: Record<Algorithm, number[]> = {
   pagerank: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
   betweenness: [8, 9, 10, 11, 12, 13, 14],
+  leiden: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
 }
 
 /** Written into the page by scripts/build-bench.mjs. */
@@ -99,16 +100,18 @@ const toText = (results: SizeResult[]): string => {
               measurement.medianMs.toFixed(2),
               measurement.iterations ?? '',
               measurement.runs,
-              measurement.maxDifference.toExponential(2),
+              measurement.modularity?.toFixed(4) ??
+                measurement.maxDifference?.toExponential(2),
             ]
       }),
     ].join('\t'),
   )
+  const check = algorithm === 'leiden' ? 'modularity' : 'maxDiff'
   const header = [
     'nodes',
     'edges',
     ...BACKENDS.flatMap((backend) =>
-      ['ms', 'iterations', 'runs', 'maxDiff'].map((name) => `${backend}_${name}`),
+      ['ms', 'iterations', 'runs', check].map((name) => `${backend}_${name}`),
     ),
   ].join('\t')
   return [

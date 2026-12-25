@@ -21,7 +21,7 @@ export interface IndexedNetwork {
 
 /** The node table column that a run writes. */
 export const resultColumn = (
-  algorithm: 'pagerank' | 'betweenness',
+  algorithm: 'pagerank' | 'betweenness' | 'leiden',
   backend: Backend,
 ): string => `${algorithm}_${backend}`
 
@@ -60,11 +60,12 @@ export const writeNodeColumn = (
   networkId: IdType,
   column: string,
   nodeIds: IdType[],
-  values: Float64Array,
+  values: Float64Array | Uint32Array,
 ): void => {
+  const type = values instanceof Uint32Array ? 'integer' : 'double'
   const { columns } = unwrap(tableApi.getColumns(networkId, 'node'))
   if (!columns.some(({ name }) => name === column)) {
-    unwrap(tableApi.createColumn(networkId, 'node', column, 'double', 0))
+    unwrap(tableApi.createColumn(networkId, 'node', column, type, 0))
   }
   unwrap(
     tableApi.setValues(
