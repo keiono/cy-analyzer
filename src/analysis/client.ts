@@ -3,6 +3,8 @@ import type {
   AnalysisRequest,
   AnalysisResponse,
   AnalysisResult,
+  BetweennessRequest,
+  BetweennessResult,
   LayoutRequest,
   LayoutResult,
   PageRankRequest,
@@ -82,6 +84,12 @@ export const runLayoutInWorker = (
   request: Omit<LayoutRequest, 'algorithm'>,
 ): Promise<LayoutResult> =>
   send({ ...request, algorithm: 'layout' }) as Promise<LayoutResult>
+
+/** Run betweenness centrality in the worker. */
+export const runBetweennessInWorker = (
+  request: Omit<BetweennessRequest, 'algorithm'>,
+): Promise<BetweennessResult> =>
+  send({ ...request, algorithm: 'betweenness' }) as Promise<BetweennessResult>
 
 /**
  * Stop the worker and reject every run in progress. A kernel does not yield

@@ -1,3 +1,4 @@
+import { runBetweenness } from './runBetweenness'
 import { runLayout } from './runLayout'
 import { runPageRank } from './run'
 import type {
@@ -12,8 +13,22 @@ interface WorkerScope {
   onmessage: (event: MessageEvent<{ id: number; request: AnalysisRequest }>) => void
   postMessage(message: AnalysisResponse, transfer: Transferable[]): void
 }
-const run = (request: AnalysisRequest): Promise<AnalysisResult> =>
-  request.algorithm === 'pagerank' ? runPageRank(request) : runLayout(request)
+const run = (request: AnalysisRequest): Promise<AnalysisResult> => {
+  switch (request.algorithm) {
+    case 'pagerank':
+      return runPageRank(request)
+    case 'layout':
+      return runLayout(request)
+    case 'betweenness':
+      return runBetweenness(request)
+  }
+}
+
+/** The array in a result, which is handed over instead of copied. */
+const valuesOf = (result: AnalysisResult): Float64Array => {
+  if ('ranks' in result) return result.ranks
+  return 'scores' in result ? result.scores : result.positions
+}
 
 const scope = self as unknown as WorkerScope
 
@@ -26,10 +41,6 @@ scope.onmessage = async ({ data: { id, request } }) => {
     response = { id, ok: false, message }
   }
   const transfer: Transferable[] = []
-  if (response.ok) {
-    const { result } = response
-    const values = 'ranks' in result ? result.ranks : result.positions
-    transfer.push(values.buffer)
-  }
+  if (response.ok) transfer.push(valuesOf(response.result).buffer)
   scope.postMessage(response, transfer)
 }

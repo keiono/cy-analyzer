@@ -19,12 +19,11 @@ export interface IndexedNetwork {
   edges: EdgeList
 }
 
-/** The node table column each backend writes. */
-export const RESULT_COLUMN: Record<Backend, string> = {
-  js: 'pagerank_js',
-  wasm: 'pagerank_wasm',
-  webgpu: 'pagerank_webgpu',
-}
+/** The node table column that a run writes. */
+export const resultColumn = (
+  algorithm: 'pagerank' | 'betweenness',
+  backend: Backend,
+): string => `${algorithm}_${backend}`
 
 const unwrap = <T>(result: ApiResult<T>): T => {
   if (!result.success) throw new Error(result.error.message)

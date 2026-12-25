@@ -1,11 +1,21 @@
 import type { Backend } from '../src/analysis/types'
 
+export type Algorithm = 'pagerank' | 'betweenness'
+
+/** What the page asks the worker to measure. */
+export interface BenchRequest {
+  algorithm: Algorithm
+  /** Each graph has 2^scale nodes. */
+  scales: number[]
+}
+
 export interface Measurement {
   /** Median time to compute, with copies to and from WASM or GPU memory. */
   medianMs: number
   runs: number
-  iterations: number
-  /** Largest difference of any rank from the TypeScript result. */
+  /** Only for an algorithm that iterates until it converges. */
+  iterations?: number
+  /** Largest difference of any node's value from the TypeScript result. */
   maxDifference: number
   detail?: string
 }

@@ -165,3 +165,84 @@ fn repulsion(x: &[f64], y: &[f64], pair: [usize; 2]) -> ([f64; 2], [f64; 2]) {
 fn sqrt(value: f64) -> f64 {
     f64x2_extract_lane::<0>(f64x2_sqrt(f64x2_splat(value)))
 }
+
+/// Not reached yet, in `distance`.
+const UNREACHED: u32 = u32::MAX;
+
+/// Add what one source node contributes to the betweenness of all others. Same
+/// computation as `src/analysis/js/betweenness.ts`, which explains it, down to
+/// the last bit.
+///
+/// The caller loops over the sources, because a browser starts with quickly
+/// compiled, slow code and switches to the optimized code only when a function
+/// is called again.
+///
+/// # Safety
+///
+/// Every pointer must be aligned and address a distinct array inside linear
+/// memory: `n + 1` offsets, `offsets[n]` targets, and `n` elements each for the
+/// others. Every element of `distance` must be `UNREACHED`, and is again when
+/// this returns.
+#[no_mangle]
+pub unsafe extern "C" fn betweenness_source(
+    n: usize,
+    offsets: *const u32,
+    targets: *const u32,
+    source: usize,
+    distance: *mut u32,
+    paths: *mut f64,
+    share: *mut f64,
+    queue: *mut u32,
+    scores: *mut f64,
+) {
+    let offsets = from_raw_parts(offsets, n + 1);
+    let targets = from_raw_parts(targets, offsets[n] as usize);
+    let distance = from_raw_parts_mut(distance, n);
+    let paths = from_raw_parts_mut(paths, n);
+    let share = from_raw_parts_mut(share, n);
+    let queue = from_raw_parts_mut(queue, n);
+    let scores = from_raw_parts_mut(scores, n);
+    let successors = |v: usize| &targets[offsets[v] as usize..offsets[v + 1] as usize];
+
+    distance[source] = 0;
+    paths[source] = 1.0;
+    queue[0] = source as u32;
+    let mut reached = 1;
+
+    let mut head = 0;
+    while head < reached {
+        let v = queue[head] as usize;
+        head += 1;
+        let next = distance[v] + 1;
+        let paths_to_v = paths[v];
+        for &w in successors(v) {
+            let w = w as usize;
+            if distance[w] == UNREACHED {
+                distance[w] = next;
+                paths[w] = paths_to_v;
+                queue[reached] = w as u32;
+                reached += 1;
+            } else if distance[w] == next {
+                paths[w] += paths_to_v;
+            }
+        }
+    }
+
+    // The source itself, at queue[0], is an end of these paths, not between.
+    for &v in queue[1..reached].iter().rev() {
+        let v = v as usize;
+        let next = distance[v] + 1;
+        let mut sum = 0.0;
+        for &w in successors(v) {
+            if distance[w as usize] == next {
+                sum += share[w as usize];
+            }
+        }
+        share[v] = 1.0 / paths[v] + sum;
+        scores[v] += paths[v] * sum;
+    }
+
+    for &v in &queue[..reached] {
+        distance[v as usize] = UNREACHED;
+    }
+}

@@ -1,25 +1,19 @@
-import { buildInCsr } from '../src/analysis/csr'
-import { PAGERANK_KERNELS } from '../src/analysis/run'
-import {
-  BACKENDS,
-  type Backend,
-  type InCsr,
-  type PageRankParams,
-} from '../src/analysis/types'
+import { BACKENDS, type Backend } from '../src/analysis/types'
+import { PREPARE, type Run } from './algorithms'
 import { createRmatGraph } from './rmat'
-import type { BenchMessage, Measurement, SizeResult } from './types'
+import type {
+  BenchMessage,
+  BenchRequest,
+  Measurement,
+  SizeResult,
+} from './types'
 
-// The panel's defaults, so a time here is the time a user would see.
-const PARAMS: PageRankParams = {
-  damping: 0.85,
-  tolerance: 1e-6,
-  maxIterations: 100,
-  directed: false,
-}
 const MIN_RUNS = 3
 const MAX_RUNS = 15
 /** Stop repeating a measurement after this long, once MIN_RUNS are done. */
 const TIME_BUDGET_MS = 1000
+/** A run that takes this long is not repeated: warming up hardly matters. */
+const LONG_RUN_MS = 5000
 
 const post = (message: BenchMessage): void => self.postMessage(message)
 
@@ -32,50 +26,60 @@ const median = (values: number[]): number => {
 }
 
 const measure = async (
-  backend: Backend,
-  graph: InCsr,
-  reference: Float64Array,
-): Promise<Measurement> => {
-  const kernel = PAGERANK_KERNELS[backend]
-  // Not timed: it compiles code and wakes the GPU.
-  const warmUp = await kernel(graph, PARAMS)
+  run: () => Promise<Run>,
+  reference: Float64Array | undefined,
+): Promise<{ measurement: Measurement; values: Float64Array }> => {
+  // Not timed, unless it is long: it compiles code and wakes the GPU.
+  const warmUp = await run()
 
   const times: number[] = []
+  if (warmUp.computeMs >= LONG_RUN_MS) times.push(warmUp.computeMs)
   const start = performance.now()
   while (
-    times.length < MIN_RUNS ||
-    (times.length < MAX_RUNS && performance.now() - start < TIME_BUDGET_MS)
+    warmUp.computeMs < LONG_RUN_MS &&
+    (times.length < MIN_RUNS ||
+      (times.length < MAX_RUNS && performance.now() - start < TIME_BUDGET_MS))
   ) {
-    times.push((await kernel(graph, PARAMS)).computeMs)
+    times.push((await run()).computeMs)
   }
 
+  const { values } = warmUp
   let maxDifference = 0
-  for (let i = 0; i < reference.length; i++) {
-    const difference = Math.abs(warmUp.ranks[i] - reference[i])
-    if (difference > maxDifference) maxDifference = difference
+  if (reference !== undefined) {
+    for (let i = 0; i < reference.length; i++) {
+      const difference = Math.abs(values[i] - reference[i])
+      if (difference > maxDifference) maxDifference = difference
+    }
   }
-  return {
+  const measurement = {
     medianMs: median(times),
     runs: times.length,
     iterations: warmUp.iterations,
     maxDifference,
     detail: warmUp.detail,
   }
+  return { measurement, values }
 }
 
-const run = async (scales: number[]): Promise<void> => {
+const run = async ({ algorithm, scales }: BenchRequest): Promise<void> => {
   for (const scale of scales) {
     const size = `${(2 ** scale).toLocaleString('en')} nodes`
     post({ kind: 'progress', text: `${size}: creating the graph` })
     const edges = createRmatGraph(scale)
-    const graph = buildInCsr(edges, PARAMS.directed)
-    const reference = (await PAGERANK_KERNELS.js(graph, PARAMS)).ranks
+    const runOn = PREPARE[algorithm](edges)
+    // TypeScript is measured first, and the others are compared with it.
+    let reference: Float64Array | undefined
 
     const measurements = {} as SizeResult['measurements']
     for (const backend of BACKENDS) {
       post({ kind: 'progress', text: `${size}: ${backend}` })
       try {
-        measurements[backend] = await measure(backend, graph, reference)
+        const { measurement, values } = await measure(
+          () => runOn(backend),
+          reference,
+        )
+        measurements[backend] = measurement
+        reference ??= values
       } catch (cause) {
         measurements[backend] = {
           failure: cause instanceof Error ? cause.message : String(cause),
@@ -93,7 +97,7 @@ const run = async (scales: number[]): Promise<void> => {
   }
 }
 
-self.onmessage = ({ data }: MessageEvent<number[]>) => {
+self.onmessage = ({ data }: MessageEvent<BenchRequest>) => {
   run(data).then(
     () => post({ kind: 'done' }),
     (cause: unknown) => post({ kind: 'failed', message: String(cause) }),
