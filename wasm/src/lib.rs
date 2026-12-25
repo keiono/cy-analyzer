@@ -93,14 +93,17 @@ pub unsafe extern "C" fn pagerank(
 /// Squared distances below this count as this, to bound the repulsion.
 const MIN_SQUARED_DISTANCE: f64 = 1e-4;
 
-/// Fruchterman-Reingold over all pairs of nodes. Same computation as
-/// `src/analysis/js/layout.ts`, which explains it, down to the last bit.
+/// One iteration of Fruchterman-Reingold over all pairs of nodes. Same
+/// computation as `src/analysis/js/layout.ts`, which explains it, down to the
+/// last bit.
+///
+/// The caller loops over the iterations, because a browser starts with quickly
+/// compiled, slow code and switches to the optimized code only when a function
+/// is called again.
 ///
 /// Two nodes are computed at once, one per SIMD lane. Each lane adds up its
 /// forces in the same order as the scalar code, so vectorizing does not change
 /// the rounding.
-///
-/// `x` and `y` must hold the starting positions, and receive the result.
 ///
 /// # Safety
 ///
@@ -109,72 +112,50 @@ const MIN_SQUARED_DISTANCE: f64 = 1e-4;
 /// `x`, `y`, `next_x` and `next_y`.
 #[no_mangle]
 #[target_feature(enable = "simd128")]
-pub unsafe extern "C" fn layout(
+pub unsafe extern "C" fn layout_step(
     n: usize,
     offsets: *const u32,
     sources: *const u32,
-    x: *mut f64,
-    y: *mut f64,
+    x: *const f64,
+    y: *const f64,
     next_x: *mut f64,
     next_y: *mut f64,
     gravity: f64,
-    iterations: u32,
-    initial_temperature: f64,
+    temperature: f64,
 ) {
     let offsets = from_raw_parts(offsets, n + 1);
     let sources = from_raw_parts(sources, offsets[n] as usize);
-    let result_x = from_raw_parts_mut(x, n);
-    let result_y = from_raw_parts_mut(y, n);
-    let scratch_x = from_raw_parts_mut(next_x, n);
-    let scratch_y = from_raw_parts_mut(next_y, n);
+    let x = from_raw_parts(x, n);
+    let y = from_raw_parts(y, n);
+    let next_x = from_raw_parts_mut(next_x, n);
+    let next_y = from_raw_parts_mut(next_y, n);
 
-    {
-        let (mut x, mut next_x) = (&mut *result_x, &mut *scratch_x);
-        let (mut y, mut next_y) = (&mut *result_y, &mut *scratch_y);
-
-        for iteration in 0..iterations {
-            let temperature =
-                initial_temperature * (1.0 - iteration as f64 / iterations as f64);
-
-            let mut first = 0;
-            while first < n {
-                // With an odd n, the last node fills both lanes.
-                let pair = [first, (first + 1).min(n - 1)];
-                let (fx, fy) = repulsion(x, y, pair);
-                for lane in 0..2 {
-                    let i = pair[lane];
-                    let (mut fx, mut fy) = (fx[lane], fy[lane]);
-                    for &j in &sources[offsets[i] as usize..offsets[i + 1] as usize] {
-                        let dx = x[i] - x[j as usize];
-                        let dy = y[i] - y[j as usize];
-                        let distance = sqrt(dx * dx + dy * dy);
-                        fx -= dx * distance;
-                        fy -= dy * distance;
-                    }
-                    fx -= gravity * x[i];
-                    fy -= gravity * y[i];
-
-                    let force = sqrt(fx * fx + fy * fy);
-                    let step = if force > temperature {
-                        temperature / force
-                    } else {
-                        1.0
-                    };
-                    next_x[i] = x[i] + fx * step;
-                    next_y[i] = y[i] + fy * step;
-                }
-                first += 2;
+    for first in (0..n).step_by(2) {
+        // With an odd n, the last node fills both lanes.
+        let pair = [first, (first + 1).min(n - 1)];
+        let (fx, fy) = repulsion(x, y, pair);
+        for lane in 0..2 {
+            let i = pair[lane];
+            let (mut fx, mut fy) = (fx[lane], fy[lane]);
+            for &j in &sources[offsets[i] as usize..offsets[i + 1] as usize] {
+                let dx = x[i] - x[j as usize];
+                let dy = y[i] - y[j as usize];
+                let distance = sqrt(dx * dx + dy * dy);
+                fx -= dx * distance;
+                fy -= dy * distance;
             }
+            fx -= gravity * x[i];
+            fy -= gravity * y[i];
 
-            core::mem::swap(&mut x, &mut next_x);
-            core::mem::swap(&mut y, &mut next_y);
+            let force = sqrt(fx * fx + fy * fy);
+            let step = if force > temperature {
+                temperature / force
+            } else {
+                1.0
+            };
+            next_x[i] = x[i] + fx * step;
+            next_y[i] = y[i] + fy * step;
         }
-    }
-
-    // An odd number of swaps leaves the result in the scratch arrays.
-    if iterations % 2 == 1 {
-        result_x.copy_from_slice(scratch_x);
-        result_y.copy_from_slice(scratch_y);
     }
 }
 

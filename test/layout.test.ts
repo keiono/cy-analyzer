@@ -29,7 +29,7 @@ describe('layout', () => {
   )
 
   // Odd and even counts matter twice in the WASM kernel: it computes nodes in
-  // pairs, and swaps two arrays per iteration.
+  // pairs, and alternates between two sets of arrays.
   it.each([
     [fixtures[0], 7],
     [fixtures[0], 8],
