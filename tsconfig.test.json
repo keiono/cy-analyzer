@@ -5,7 +5,7 @@
     "instance — and that package's types reach `webpack`. skipLibCheck: true",
     "here keeps that possible without weakening the app config."
   ],
-  "include": ["test/**/*", "src/**/*"],
+  "include": ["test/**/*", "src/**/*", "bench/**/*"],
   "compilerOptions": {
     "target": "ESNext",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],

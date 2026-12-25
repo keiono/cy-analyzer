@@ -72,6 +72,22 @@ Cytoscape Web (page)                      Web Worker
 - WebGPU reads the change back every 8 iterations, so it can run up to 7 more
   iterations than the others.
 
+## Benchmark
+
+```bash
+npm run build:bench
+```
+
+writes `bench/dist/pagerank-benchmark.html`, a single file that opens with a
+double-click and needs neither a server nor Cytoscape Web. It times the three
+backends on random graphs from 8 thousand to 8 million edges, and "Copy results"
+gives the numbers as text. The graphs come from the R-MAT generator with the
+[Graph500](https://graph500.org/?page_id=12) probabilities, so they have a few
+very large hubs.
+
+Times include copying the graph to the GPU and the result back, but not building
+the CSR arrays or compiling the shaders.
+
 ## Develop
 
 ```bash
