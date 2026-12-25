@@ -13,7 +13,7 @@
     "a directory that does not exist here, and setting it suppresses the",
     "default lookup that actually finds the types."
   ],
-  "include": ["src/**/*"],
+  "include": ["src/**/*", "bench/**/*"],
   "compilerOptions": {
     "target": "ESNext",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],

@@ -11,7 +11,7 @@ import { pageRankWasm } from './wasm/pagerank'
 import { pageRankWebGpu } from './webgpu/pagerank'
 
 /** Add an implementation here to make it available to the panel. */
-const PAGERANK_KERNELS: Record<Backend, PageRankKernel> = {
+export const PAGERANK_KERNELS: Record<Backend, PageRankKernel> = {
   js: pageRankJs,
   wasm: pageRankWasm,
   webgpu: pageRankWebGpu,
