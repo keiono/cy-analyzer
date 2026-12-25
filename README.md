@@ -69,8 +69,8 @@ Cytoscape Web (page)                      Web Worker
 - The rank of a node without out-edges is spread evenly over all nodes.
 - Tolerance is the L1 norm of the change in one iteration. NetworkX multiplies
   its `tol` by the number of nodes, so the same number is stricter here.
-- WebGPU reads the change back every 8 iterations, so it can run up to 7 more
-  iterations than the others.
+- WebGPU does not read the change back after every iteration. It predicts how
+  many are left, so it can run a few more iterations than the others.
 
 ## Benchmark
 
